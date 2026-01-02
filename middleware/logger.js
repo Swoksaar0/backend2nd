@@ -16,11 +16,11 @@ function requestLogger(req, res, next) {
 
   const logMessage = `[${timestamp}] ${method} ${url} - IP: ${ip}\n`;
 
-  console.log(`📝 ${logMessage.trim()}`);
+  console.log(`${logMessage.trim()}`);
 
   fs.appendFile(logFilePath, logMessage, (err) => {
     if (err) {
-      console.error('❌ Error writing to log file:', err);
+      console.error('Error writing to log file:', err);
     }
   });
 

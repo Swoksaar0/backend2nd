@@ -111,14 +111,9 @@ app.use((err, req, res, next) => {
 
 app.listen(PORT, () => {
   console.log(`
-╔════════════════════════════════════════╗
-║     Weather API Server Started      ║
-╠════════════════════════════════════════╣
-║    Server: http://localhost:${PORT}    ║
-║    API: http://localhost:${PORT}/api  ║
-╚════════════════════════════════════════╝
+
+    Weather API Server Started      
+    Server: http://localhost:${PORT}    
   `);
-  console.log('✅ Server started successfully!');
-  console.log('📧 CRON tasks for email activated');
-  console.log('📝 Request logging enabled\n');
+  console.log('Server started successfully!');
 });
