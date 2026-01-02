@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather API App</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1> Weather API Application</h1>
+            <p>Node.js Weather Service with RESTful API</p>
+        </header>
+
+        <section class="add-city">
+            <h2> Add City to Favorites</h2>
+            <div class="form-group">
+                <input type="text" id="cityInput" placeholder="City name (e.g., London)">
+                <input type="email" id="emailInput" placeholder="Email for notifications (optional)">
+                <button onclick="addCity()">Add</button>
+            </div>
+            <div id="addMessage"></div>
+        </section>
+
+        <section class="favorites">
+            <h2> Favorite Cities</h2>
+            <button onclick="loadFavorites()"> Refresh</button>
+            <div id="citiesList"></div>
+        </section>
+
+        <section class="map-section">
+            <h2> Map</h2>
+            <div id="map"></div>
+        </section>
+
+        <section class="api-test">
+            <h2> API Testing</h2>
+            <div class="test-buttons">
+                <button onclick="testGetAll()">GET All Cities</button>
+                <button onclick="testGetOne()">GET One City</button>
+                <button onclick="testPost()">POST Add City</button>
+                <button onclick="testPut()">PUT Update Position</button>
+                <button onclick="testDelete()">DELETE City</button>
+                <button onclick="testEmail()">Test Email</button>
+            </div>
+            <div id="apiResult"></div>
+        </section>
+    </div>
+
+    <script>
+        let map;
+        let markers = [];
+
+        function initMap() {
+            map = L.map('map').setView([51.1694, 71.4491], 5);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+        }
+
+        async function loadFavorites() {
+            try {
+                const response = await fetch('/api/weather');
+                const data = await response.json();
+
+                if (data.success) {
+                    displayCities(data.data);
+                    displayOnMap(data.data);
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (error) {
+                alert('Loading error: ' + error.message);
+            }
+        }
+
+        function displayCities(cities) {
+            const list = document.getElementById('citiesList');
+            list.innerHTML = '';
+
+            cities.forEach(city => {
+                const div = document.createElement('div');
+                div.className = 'city-card';
+
+                if (city.weather) {
+                    const w = city.weather;
+                    div.innerHTML = `
+                        <div class="city-header">
+                            <h3>${w.city}, ${w.country}</h3>
+                            <span class="position">Position: ${city.position}</span>
+                        </div>
+                        <div class="weather-info">
+                            <img src="https://openweathermap.org/img/wn/${w.icon}@2x.png" alt="${w.description}">
+                            <div>
+                                <p class="temp">${w.temperature}°C</p>
+                                <p>${w.description}</p>
+                            </div>
+                        </div>
+                        <div class="weather-details">
+                            <p>Humidity: ${w.humidity}%</p>
+                            <p>Wind: ${w.windSpeed} m/s</p>
+                            <p>Pressure: ${w.pressure} hPa</p>
+                            <p>🌡Feels like: ${w.feelsLike}°C</p>
+                            ${w.rain > 0 ? `<p>Rain: ${w.rain} mm</p>` : ''}
+                        </div>
+                        <div class="city-actions">
+                            <button onclick="moveCity('${city.name}', ${city.position - 1})" ${city.position === 1 ? 'disabled' : ''}>⬆️</button>
+                            <button onclick="moveCity('${city.name}', ${city.position + 1})">⬇</button>
+                            <button onclick="deleteCity('${city.name}')" class="delete">🗑️ Delete</button>
+                        </div>
+                        ${city.userEmail ? `<p class="email-info">${city.userEmail}</p>` : ''}
+                    `;
+                } else {
+                    div.innerHTML = `<p>Error: ${city.error}</p>`;
+                }
+
+                list.appendChild(div);
+            });
+        }
+
+        function displayOnMap(cities) {
+            markers.forEach(marker => map.removeLayer(marker));
+            markers = [];
+
+            cities.forEach(city => {
+                if (city.weather && city.weather.coordinates) {
+                    const { lat, lon } = city.weather.coordinates;
+                    const marker = L.marker([lat, lon]).addTo(map);
+                    marker.bindPopup(`
+                        <strong>${city.weather.city}</strong><br>
+                        ${city.weather.temperature}°C<br>
+                        ${city.weather.description}
+                    `);
+                    markers.push(marker);
+                }
+            });
+
+            if (markers.length > 0) {
+                const group = new L.featureGroup(markers);
+                map.fitBounds(group.getBounds().pad(0.1));
+            }
+        }
+
+        async function addCity() {
+            const cityName = document.getElementById('cityInput').value;
+            const email = document.getElementById('emailInput').value;
+            const message = document.getElementById('addMessage');
+
+            if (!cityName) {
+                message.innerHTML = '<p class="error">Please enter city name</p>';
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/weather', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: cityName, userEmail: email || null })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    message.innerHTML = `<p class="success">${data.message}</p>`;
+                    document.getElementById('cityInput').value = '';
+                    document.getElementById('emailInput').value = '';
+                    loadFavorites();
+                } else {
+                    message.innerHTML = `<p class="error">${data.error}</p>`;
+                }
+            } catch (error) {
+                message.innerHTML = `<p class="error">Error: ${error.message}</p>`;
+            }
+        }
+
+        async function moveCity(cityName, newPosition) {
+            try {
+                const response = await fetch(`/api/weather/${cityName}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ position: newPosition })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    loadFavorites();
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        async function deleteCity(cityName) {
+            if (!confirm(`Delete city ${cityName}?`)) return;
+
+            try {
+                const response = await fetch(`/api/weather/${cityName}`, {
+                    method: 'DELETE'
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    loadFavorites();
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        function displayResult(result) {
+            document.getElementById('apiResult').innerHTML =
+                `<pre>${JSON.stringify(result, null, 2)}</pre>`;
+        }
+
+        async function testGetAll() {
+            const response = await fetch('/api/weather');
+            const data = await response.json();
+            displayResult(data);
+        }
+
+        async function testGetOne() {
+            const city = prompt('Enter city name:');
+            if (city) {
+                const response = await fetch(`/api/weather/${city}`);
+                const data = await response.json();
+                displayResult(data);
+            }
+        }
+
+        async function testPost() {
+            const city = prompt('Enter city name to add:');
+            if (city) {
+                const response = await fetch('/api/weather', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: city })
+                });
+                const data = await response.json();
+                displayResult(data);
+            }
+        }
+
+        async function testPut() {
+            const city = prompt('Enter city name:');
+            const position = prompt('Enter new position:');
+            if (city && position) {
+                const response = await fetch(`/api/weather/${city}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ position: parseInt(position) })
+                });
+                const data = await response.json();
+                displayResult(data);
+            }
+        }
+
+        async function testDelete() {
+            const city = prompt('Enter city name to delete:');
+            if (city) {
+                const response = await fetch(`/api/weather/${city}`, {
+                    method: 'DELETE'
+                });
+                const data = await response.json();
+                displayResult(data);
+            }
+        }
+
+        async function testEmail() {
+            const email = prompt('Enter email:');
+            const city = prompt('Enter city:');
+            if (email && city) {
+                const response = await fetch('/api/test-email', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, city })
+                });
+                const data = await response.json();
+                displayResult(data);
+            }
+        }
+
+        window.onload = () => {
+            initMap();
+            loadFavorites();
+        };
+    </script>
+</body>
+</html>

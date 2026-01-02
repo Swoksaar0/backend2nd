@@ -1,0 +1,22 @@
+{
+  "cities": [
+    {
+      "id": 1,
+      "name": "London",
+      "position": 1,
+      "userEmail": "maxdima2006@gmail.com"
+    },
+    {
+      "id": 2,
+      "name": "Astana",
+      "position": 2,
+      "userEmail": "maxdima2006@gmail.com"
+    },
+    {
+      "id": 3,
+      "name": "New York",
+      "position": 3,
+      "userEmail": "maxdima2006@gmail.com"
+    }
+  ]
+}
